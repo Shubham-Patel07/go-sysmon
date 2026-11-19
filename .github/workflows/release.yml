@@ -1,0 +1,28 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"] # e.g. git tag v1.0.0 && git push origin v1.0.0
+
+permissions:
+  contents: write # needed to create the GitHub Release and upload files
+
+jobs:
+  goreleaser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, so the changelog can be generated
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # provided automatically by GitHub

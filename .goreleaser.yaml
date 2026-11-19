@@ -1,0 +1,45 @@
+# GoReleaser builds and publishes release binaries when a version tag is pushed.
+# Docs: https://goreleaser.com/customization/
+version: 2
+
+project_name: sysmon
+
+before:
+  hooks:
+    - go mod tidy
+    - go test ./...
+
+builds:
+  - id: sysmon
+    main: ./cmd/sysmon
+    binary: sysmon
+    env:
+      - CGO_ENABLED=0 # static binaries that run on any Linux distribution
+    goos: [linux] # sysmon reads /proc, so Linux is the only real target
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  - formats: [tar.gz]
+    # e.g. sysmon_1.0.0_linux_amd64.tar.gz
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files: [README.md, LICENSE]
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\(.+\))?!?:.+$'
+      order: 0
+    - title: Bug fixes
+      regexp: '^.*?fix(\(.+\))?!?:.+$'
+      order: 1
+    - title: Other
+      order: 999
+  filters:
+    exclude: ["^docs:", "^test:", "^chore:"]
