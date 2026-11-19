@@ -194,6 +194,11 @@ func (c *Collector) build(prev, cur sample) (Snapshot, error) {
 		if err != nil {
 			return Snapshot{}, err
 		}
+		if disks == nil {
+			// Non-nil but empty means "collected, found nothing", which the
+			// text output shows as "(no disks found)" rather than hiding.
+			disks = []procfs.DiskUsage{}
+		}
 		snap.Disks = disks
 	}
 

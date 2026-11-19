@@ -1,0 +1,178 @@
+// Command sysmon reports CPU, memory, disk, network and process statistics
+// on Linux by reading /proc directly.
+//
+//	sysmon [all|cpu|mem|disk|net|procs] [flags]
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/Shubham-Patel07/sysmon/internal/metrics"
+	"github.com/Shubham-Patel07/sysmon/internal/procfs"
+	"github.com/Shubham-Patel07/sysmon/internal/render"
+)
+
+// version is overwritten at build time by GoReleaser:
+//
+//	go build -ldflags "-X main.version=v1.2.3"
+var version = "dev"
+
+// Exit codes, so shell scripts can react to the outcome.
+const (
+	exitOK    = 0 // success
+	exitError = 1 // bad usage or a failure while collecting
+)
+
+// commands maps each subcommand (and its aliases) to the sections it shows.
+var commands = map[string]metrics.Sections{
+	"all":       metrics.AllSections(),
+	"cpu":       {CPU: true},
+	"mem":       {Memory: true},
+	"memory":    {Memory: true},
+	"disk":      {Disk: true},
+	"net":       {Network: true},
+	"network":   {Network: true},
+	"procs":     {Processes: true},
+	"ps":        {Processes: true},
+	"processes": {Processes: true},
+}
+
+const usage = `sysmon - a Linux system monitor that reads /proc directly
+
+Usage:
+  sysmon [command] [flags]
+
+Commands:
+  all      everything (default)
+  cpu      CPU usage per core and load average
+  mem      memory and swap
+  disk     disk usage per mounted filesystem
+  net      network throughput per interface
+  procs    top processes by CPU or memory
+
+Flags:
+  --json             print JSON instead of tables
+  --interval DUR     sampling window for CPU%% and rates (default 1s)
+  --top N            number of processes to show, 0 = all (default 10)
+  --sort cpu|mem     process sort order (default cpu)
+  --version          print the version and exit
+
+Examples:
+  sysmon
+  sysmon procs --sort mem --top 5
+  sysmon --json | jq '.memory.used_percent'
+`
+
+// config is the parsed command line.
+type config struct {
+	command  string
+	jsonOut  bool
+	interval time.Duration
+	top      int
+	sortBy   string
+	procRoot string
+	version  bool
+}
+
+func main() {
+	// All real work happens in run, which returns an exit code instead of
+	// calling os.Exit itself. That makes the whole CLI testable.
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+func run(args []string, stdout, stderr io.Writer) int {
+	cfg, err := parseArgs(args, stderr)
+	if errors.Is(err, flag.ErrHelp) {
+		return exitOK
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "sysmon: %v\nRun 'sysmon --help' for usage.\n", err)
+		return exitError
+	}
+	if cfg.version {
+		fmt.Fprintln(stdout, "sysmon", version)
+		return exitOK
+	}
+
+	fs, err := procfs.New(cfg.procRoot)
+	if err != nil {
+		fmt.Fprintln(stderr, "sysmon:", err)
+		return exitError
+	}
+
+	collector := metrics.NewCollector(fs, metrics.Options{
+		Interval: cfg.interval,
+		Sections: commands[cfg.command],
+		TopN:     cfg.top,
+		SortBy:   cfg.sortBy,
+	})
+
+	var renderer render.Renderer = render.Text{}
+	if cfg.jsonOut {
+		renderer = render.JSON{}
+	}
+
+	snap, err := collector.Collect(context.Background())
+	if err != nil {
+		fmt.Fprintln(stderr, "sysmon:", err)
+		return exitError
+	}
+	if err := renderer.Render(stdout, snap); err != nil {
+		fmt.Fprintln(stderr, "sysmon:", err)
+		return exitError
+	}
+	return exitOK
+}
+
+// parseArgs accepts the command either before or after the flags:
+// "sysmon cpu --json" and "sysmon --json cpu" both work.
+func parseArgs(args []string, stderr io.Writer) (config, error) {
+	cfg := config{command: "all"}
+
+	flags := flag.NewFlagSet("sysmon", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.Usage = func() { fmt.Fprintf(stderr, usage) }
+
+	flags.BoolVar(&cfg.jsonOut, "json", false, "print JSON")
+	flags.DurationVar(&cfg.interval, "interval", time.Second, "sampling window")
+	flags.IntVar(&cfg.top, "top", 10, "processes to show (0 = all)")
+	flags.StringVar(&cfg.sortBy, "sort", "cpu", "process sort order: cpu or mem")
+	flags.StringVar(&cfg.procRoot, "proc-root", procfs.DefaultRoot, "procfs location (for testing)")
+	flags.BoolVar(&cfg.version, "version", false, "print version")
+
+	// Go's flag package stops at the first non-flag argument, so pull a
+	// leading command off first.
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		cfg.command, args = args[0], args[1:]
+	}
+	if err := flags.Parse(args); err != nil {
+		return cfg, err
+	}
+	switch rest := flags.Args(); {
+	case len(rest) == 1 && cfg.command == "all":
+		cfg.command = rest[0]
+	case len(rest) > 0:
+		return cfg, fmt.Errorf("unexpected argument %q", rest[0])
+	}
+
+	if _, ok := commands[cfg.command]; !ok {
+		return cfg, fmt.Errorf("unknown command %q", cfg.command)
+	}
+	if cfg.interval <= 0 {
+		return cfg, errors.New("--interval must be positive")
+	}
+	if cfg.top < 0 {
+		return cfg, errors.New("--top must be 0 or more")
+	}
+	if cfg.sortBy != "cpu" && cfg.sortBy != "mem" {
+		return cfg, fmt.Errorf("--sort must be cpu or mem, not %q", cfg.sortBy)
+	}
+	return cfg, nil
+}
