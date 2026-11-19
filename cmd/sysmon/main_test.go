@@ -115,3 +115,16 @@ func TestRunAlerts(t *testing.T) {
 		t.Errorf("bad rule: exit %d, stderr %q", code, errOut)
 	}
 }
+
+func TestBannerOnlyOnTerminal(t *testing.T) {
+	// Buffers (like pipes and files) are not terminals: no banner, so
+	// scripts parsing `sysmon --version` keep working.
+	var buf bytes.Buffer
+	printBanner(&buf)
+	if buf.Len() != 0 {
+		t.Errorf("banner written to a non-terminal: %q", buf.String())
+	}
+	if len(bannerLines) != 5 {
+		t.Errorf("banner should have 5 lines, has %d", len(bannerLines))
+	}
+}

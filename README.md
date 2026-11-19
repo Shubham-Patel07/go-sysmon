@@ -1,4 +1,12 @@
-# sysmon
+# go-sysmon
+
+```
+  ___ _   _ ___ _ __ ___   ___  _ __
+ / __| | | / __| '_ ` _ \ / _ \| '_ \
+ \__ \ |_| \__ \ | | | | | (_) | | | |
+ |___/\__, |___/_| |_| |_|\___/|_| |_|
+      |___/
+```
 
 [![CI](https://github.com/Shubham-Patel07/go-sysmon/actions/workflows/ci.yml/badge.svg)](https://github.com/Shubham-Patel07/go-sysmon/actions/workflows/ci.yml)
 [![Go](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go)](go.mod)

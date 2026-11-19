@@ -136,6 +136,33 @@ The JSON keeps timestamps in UTC (the best choice for machines). The table shows
 `HumanBytes` divides by 1024 until the number is small and picks the unit from the string
 `"KMGTPE"`. Indexing a string gives a byte, which `%c` prints as a character.
 
+
+### Bonus: the ASCII banner (`cmd/sysmon/banner.go`)
+
+`sysmon --help` and `sysmon --version` show a colored logo, like oh-my-zsh does, but
+**only when a human is looking**:
+
+```go
+func isTerminal(w io.Writer) bool {
+    f, ok := w.(*os.File)                 // type assertion: is this writer actually a file?
+    if !ok {
+        return false                      // a bytes.Buffer in tests, for example
+    }
+    info, err := f.Stat()
+    return err == nil && info.Mode()&os.ModeCharDevice != 0   // terminals are character devices
+}
+```
+
+- **Type assertion:** `w.(*os.File)` asks "is the value inside this interface an `*os.File`?".
+  The `ok` form never panics.
+- **Why check at all?** `sysmon --version | cut -d' ' -f2` or a CI log must get plain text.
+  Decoration is for terminals only. Pipes and files aren't character devices, so they get no
+  banner.
+- **Colors** are ANSI escape codes (`\033[1;38;5;38m` = bold, color 38 from the 256-color
+  palette). We respect the [`NO_COLOR`](https://no-color.org) convention.
+- The logo has a backtick in it, which can't appear inside a Go raw string, so that one line is
+  built with `` `...` + "`" + `...` ``.
+
 ## Run it
 
 ```bash

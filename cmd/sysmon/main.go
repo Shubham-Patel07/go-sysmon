@@ -123,6 +123,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	if cfg.version {
+		printBanner(stdout)
 		fmt.Fprintln(stdout, "sysmon", version)
 		return exitOK
 	}
@@ -192,7 +193,10 @@ func parseArgs(args []string, stderr io.Writer) (config, error) {
 
 	flags := flag.NewFlagSet("sysmon", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	flags.Usage = func() { fmt.Fprintf(stderr, usage) }
+	flags.Usage = func() {
+		printBanner(stderr)
+		fmt.Fprint(stderr, usage)
+	}
 
 	flags.BoolVar(&cfg.jsonOut, "json", false, "print JSON")
 	flags.BoolVar(&cfg.watch, "watch", false, "refresh continuously")
