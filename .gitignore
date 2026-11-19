@@ -1,0 +1,14 @@
+# Build output
+/bin/
+/dist/
+/sysmon
+
+# Go test / coverage artifacts
+*.test
+*.out
+coverage.*
+
+# Editor / OS noise
+.DS_Store
+.idea/
+.vscode/
