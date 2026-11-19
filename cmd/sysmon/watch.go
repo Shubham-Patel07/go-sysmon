@@ -6,8 +6,8 @@ import (
 	"io"
 	"time"
 
-	"github.com/Shubham-Patel07/sysmon/internal/metrics"
-	"github.com/Shubham-Patel07/sysmon/internal/render"
+	"github.com/Shubham-Patel07/go-sysmon/internal/metrics"
+	"github.com/Shubham-Patel07/go-sysmon/internal/render"
 )
 
 // clearScreen is the ANSI escape sequence "move cursor home, clear screen".

@@ -8,7 +8,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/Shubham-Patel07/sysmon/internal/metrics"
+	"github.com/Shubham-Patel07/go-sysmon/internal/metrics"
 )
 
 // Renderer writes a Snapshot somewhere. Text and JSON both satisfy it, so

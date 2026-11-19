@@ -6,7 +6,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/Shubham-Patel07/sysmon/internal/metrics"
+	"github.com/Shubham-Patel07/go-sysmon/internal/metrics"
 )
 
 // Text renders a Snapshot as aligned tables for a terminal.

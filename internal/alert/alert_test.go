@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Shubham-Patel07/sysmon/internal/metrics"
-	"github.com/Shubham-Patel07/sysmon/internal/procfs"
+	"github.com/Shubham-Patel07/go-sysmon/internal/metrics"
+	"github.com/Shubham-Patel07/go-sysmon/internal/procfs"
 )
 
 func TestParse(t *testing.T) {

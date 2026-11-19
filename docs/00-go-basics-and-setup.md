@@ -39,20 +39,20 @@ The `go` command does almost everything you need, so there are no separate build
   so other people can `go install` it:
 
 ```bash
-git init -b main
-go mod init github.com/Shubham-Patel07/sysmon
+git init -b master
+go mod init github.com/Shubham-Patel07/go-sysmon
 ```
 
 That creates `go.mod`:
 
 ```
-module github.com/Shubham-Patel07/sysmon
+module github.com/Shubham-Patel07/go-sysmon
 
 go 1.25.1
 ```
 
 A package is imported using *module path + folder*, for example
-`github.com/Shubham-Patel07/sysmon/internal/procfs`.
+`github.com/Shubham-Patel07/go-sysmon/internal/procfs`.
 
 ### Exported vs unexported
 

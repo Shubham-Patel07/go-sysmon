@@ -16,10 +16,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Shubham-Patel07/sysmon/internal/alert"
-	"github.com/Shubham-Patel07/sysmon/internal/metrics"
-	"github.com/Shubham-Patel07/sysmon/internal/procfs"
-	"github.com/Shubham-Patel07/sysmon/internal/render"
+	"github.com/Shubham-Patel07/go-sysmon/internal/alert"
+	"github.com/Shubham-Patel07/go-sysmon/internal/metrics"
+	"github.com/Shubham-Patel07/go-sysmon/internal/procfs"
+	"github.com/Shubham-Patel07/go-sysmon/internal/render"
 )
 
 // version is overwritten at build time by GoReleaser:

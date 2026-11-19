@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Shubham-Patel07/sysmon/internal/metrics"
-	"github.com/Shubham-Patel07/sysmon/internal/procfs"
+	"github.com/Shubham-Patel07/go-sysmon/internal/metrics"
+	"github.com/Shubham-Patel07/go-sysmon/internal/procfs"
 )
 
 func sampleSnapshot() metrics.Snapshot {

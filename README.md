@@ -1,6 +1,6 @@
 # sysmon
 
-[![CI](https://github.com/Shubham-Patel07/sysmon/actions/workflows/ci.yml/badge.svg)](https://github.com/Shubham-Patel07/sysmon/actions/workflows/ci.yml)
+[![CI](https://github.com/Shubham-Patel07/go-sysmon/actions/workflows/ci.yml/badge.svg)](https://github.com/Shubham-Patel07/go-sysmon/actions/workflows/ci.yml)
 [![Go](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go)](go.mod)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -28,7 +28,7 @@ for scripts, dashboards and data pipelines.
 ## Install
 
 **Download a release** (Linux amd64 or arm64) from the
-[Releases page](https://github.com/Shubham-Patel07/sysmon/releases):
+[Releases page](https://github.com/Shubham-Patel07/go-sysmon/releases):
 
 ```bash
 tar xzf sysmon_*_linux_amd64.tar.gz && sudo mv sysmon /usr/local/bin/
@@ -37,7 +37,7 @@ tar xzf sysmon_*_linux_amd64.tar.gz && sudo mv sysmon /usr/local/bin/
 **With Go:**
 
 ```bash
-go install github.com/Shubham-Patel07/sysmon/cmd/sysmon@latest
+go install github.com/Shubham-Patel07/go-sysmon/cmd/sysmon@latest
 ```
 
 **On macOS or Windows (via Docker):**

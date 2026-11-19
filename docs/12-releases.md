@@ -27,12 +27,12 @@ git push origin v1.0.0
 Users then install with:
 
 ```bash
-curl -sL https://github.com/Shubham-Patel07/sysmon/releases/latest/download/sysmon_1.0.0_linux_amd64.tar.gz | tar xz
+curl -sL https://github.com/Shubham-Patel07/go-sysmon/releases/latest/download/sysmon_1.0.0_linux_amd64.tar.gz | tar xz
 sudo mv sysmon /usr/local/bin/
 sysmon --version     # sysmon 1.0.0
 ```
 
-Or, with Go installed: `go install github.com/Shubham-Patel07/sysmon/cmd/sysmon@latest`.
+Or, with Go installed: `go install github.com/Shubham-Patel07/go-sysmon/cmd/sysmon@latest`.
 
 ## Semantic versioning
 

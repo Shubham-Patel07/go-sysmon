@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Shubham-Patel07/sysmon/internal/procfs"
+	"github.com/Shubham-Patel07/go-sysmon/internal/procfs"
 )
 
 func fixtureFS(t *testing.T) procfs.FS {

@@ -71,14 +71,14 @@ Tips for a good demo:
 ## Putting it on GitHub
 
 ```bash
-gh repo create sysmon --public --source=. --remote=origin --push
+gh repo create go-sysmon --public --source=. --remote=origin --push
 ```
 
-Or create an empty repo named `sysmon` on github.com, then:
+Or create an empty repo named `go-sysmon` on github.com, then:
 
 ```bash
-git remote add origin https://github.com/Shubham-Patel07/sysmon.git
-git push -u origin main
+git remote add origin https://github.com/Shubham-Patel07/go-sysmon.git
+git push -u origin master
 ```
 
 Then:

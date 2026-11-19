@@ -12,7 +12,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/Shubham-Patel07/sysmon/internal/procfs"
+	"github.com/Shubham-Patel07/go-sysmon/internal/procfs"
 )
 
 // Sections selects which metrics to collect.
