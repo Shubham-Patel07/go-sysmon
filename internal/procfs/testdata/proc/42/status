@@ -1,0 +1,7 @@
+Name:	my (weird) app
+State:	R (running)
+Pid:	42
+PPid:	1
+Uid:	1000	1000	1000	1000
+VmRSS:	   51200 kB
+Threads:	4
