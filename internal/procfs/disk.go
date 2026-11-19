@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -54,6 +55,12 @@ func (fs FS) Mounts() ([]Mount, error) {
 		})
 	}
 	return mounts, scanner.Err()
+}
+
+// isDir reports whether path exists and is a directory.
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
 
 // unescapeOctal decodes the kernel's escaping of special characters in
@@ -121,9 +128,8 @@ func computeDiskUsage(m Mount, s fsStats) DiskUsage {
 
 // DiskUsage returns usage for every real (non-pseudo) filesystem.
 //
-// When one device is mounted in several places (bind mounts, e.g. Docker's
-// /etc/hosts) only the shortest mount point is reported, so each disk appears
-// once. Mounts that cannot be queried (permission denied, stale network
+// When one device is mounted in several places (bind mounts) only the
+// shortest mount point is reported, so each disk appears once. Mounts that cannot be queried (permission denied, stale network
 // share, non-Linux OS) are skipped instead of failing the whole report.
 func (fs FS) DiskUsage() ([]DiskUsage, error) {
 	mounts, err := fs.Mounts()
@@ -134,7 +140,9 @@ func (fs FS) DiskUsage() ([]DiskUsage, error) {
 	byDevice := make(map[string]int) // device -> index in result
 	var result []DiskUsage
 	for _, m := range mounts {
-		if m.IsPseudo() {
+		if m.IsPseudo() || !isDir(m.MountPoint) {
+			// Containers bind-mount single FILES (/etc/hosts, /etc/resolv.conf);
+			// those are not disks in any useful sense.
 			continue
 		}
 		stats, err := statfs(m.MountPoint)

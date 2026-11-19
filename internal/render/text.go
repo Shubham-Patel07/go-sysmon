@@ -92,12 +92,22 @@ func writeDisks(w io.Writer, s metrics.Snapshot) {
 func writeNetwork(w io.Writer, s metrics.Snapshot) {
 	fmt.Fprintln(w, "\nNETWORK")
 	fmt.Fprintln(w, "  IFACE\tRX/s\tTX/s\tRX TOTAL\tTX TOTAL\tERR\tDROP\t")
+	idle := 0
 	for _, n := range s.Network {
+		// Linux creates many tunnel devices (tunl0, sit0, gre0, ...) that
+		// never carry traffic. Hide them here; the JSON still has them.
+		if n.RxBytes == 0 && n.TxBytes == 0 {
+			idle++
+			continue
+		}
 		fmt.Fprintf(w, "  %s\t%s/s\t%s/s\t%s\t%s\t%d\t%d\t\n",
 			n.Name,
 			HumanBytes(uint64(n.RxBytesPerSec)), HumanBytes(uint64(n.TxBytesPerSec)),
 			HumanBytes(n.RxBytes), HumanBytes(n.TxBytes),
 			n.RxErrors+n.TxErrors, n.RxDropped+n.TxDropped)
+	}
+	if idle > 0 {
+		fmt.Fprintf(w, "  (%d interfaces with no traffic hidden)\n", idle)
 	}
 }
 

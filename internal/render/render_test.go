@@ -24,7 +24,10 @@ func sampleSnapshot() metrics.Snapshot {
 			Mount:      procfs.Mount{Device: "/dev/sda1", MountPoint: "/", FSType: "ext4"},
 			TotalBytes: 100 << 30, UsedPercent: 42,
 		}},
-		Network:      []procfs.NetRate{{NetDev: procfs.NetDev{Name: "eth0"}, RxBytesPerSec: 2048}},
+		Network: []procfs.NetRate{
+			{NetDev: procfs.NetDev{Name: "eth0", RxBytes: 4096}, RxBytesPerSec: 2048},
+			{NetDev: procfs.NetDev{Name: "tunl0"}}, // never used: hidden in text
+		},
 		ProcessCount: 10,
 		Processes: []metrics.ProcessInfo{{
 			Process:    procfs.Process{PID: 1, User: "root", Cmdline: "/sbin/init", State: "S"},
@@ -41,7 +44,7 @@ func TestText(t *testing.T) {
 	out := buf.String()
 	for _, want := range []string{
 		"sysmon · box", "CPU", "37.5%", "2 cores", "MEMORY", "2.0 GiB / 8.0 GiB",
-		"DISKS", "/dev/sda1", "42.0%", "NETWORK", "eth0", "2.0 KiB/s",
+		"DISKS", "/dev/sda1", "42.0%", "NETWORK", "eth0", "2.0 KiB/s", "1 interfaces with no traffic hidden",
 		"PROCESSES  (showing 1 of 10)", "/sbin/init", "sleeping",
 	} {
 		if !strings.Contains(out, want) {
