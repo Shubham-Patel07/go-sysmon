@@ -1,0 +1,6 @@
+/dev/sda1 / ext4 rw,relatime 0 0
+proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0
+sysfs /sys sysfs rw,nosuid,nodev,noexec,relatime 0 0
+tmpfs /run tmpfs rw,nosuid,nodev,size=1632748k,mode=755 0 0
+/dev/sdb1 /mnt/my\040drive ext4 rw,relatime 0 0
+/dev/loop0 /snap/core/123 squashfs ro,nodev,relatime 0 0
