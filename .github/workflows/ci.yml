@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod # use the Go version declared in go.mod
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "These files need 'gofmt -w':"; echo "$unformatted"; exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Unit tests (race detector + coverage)
+        run: go test -race -coverprofile=coverage.out ./...
+
+      - name: Coverage summary
+        run: go tool cover -func=coverage.out | tail -1
+
+      - name: Build
+        run: CGO_ENABLED=0 go build -o sysmon ./cmd/sysmon
+
+      # Smoke test against the runner's real /proc.
+      - name: Smoke test
+        run: |
+          ./sysmon --version
+          ./sysmon all --interval 500ms --top 5
+          ./sysmon --json --interval 500ms | jq -e '.cpu.cores > 0 and .memory.total_bytes > 0'
+          ./sysmon net --json --count 2 --interval 200ms | wc -l | grep -qx 2
+          # An always-true alert must exit 2; an impossible one must exit 0.
+          set +e
+          ./sysmon cpu --alert 'cpu>=0' > /dev/null; test $? -eq 2 || exit 1
+          ./sysmon mem --alert 'mem>100' > /dev/null; test $? -eq 0 || exit 1
+
+  cross-compile:
+    name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: darwin, goarch: arm64 } # must still compile (tests run on macs)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} CGO_ENABLED=0 go build ./...
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t sysmon .
+      - run: docker run --rm sysmon --json | jq -e '.process_count >= 1'
