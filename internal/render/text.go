@@ -21,6 +21,12 @@ func (Text) Render(w io.Writer, s metrics.Snapshot) error {
 	fmt.Fprintf(tw, "sysmon · %s · %s · sampled over %.1fs\n",
 		s.Hostname, s.Timestamp.Local().Format("2006-01-02 15:04:05 MST"), s.IntervalSeconds)
 
+	if len(s.Alerts) > 0 {
+		fmt.Fprintln(tw, "\nALERTS")
+		for _, a := range s.Alerts {
+			fmt.Fprintf(tw, "  ✖ %s  [%s]\n", a.Message, a.Rule)
+		}
+	}
 	if s.CPU != nil {
 		writeCPU(tw, s.CPU)
 	}

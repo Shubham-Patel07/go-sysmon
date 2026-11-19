@@ -29,6 +29,46 @@ func AllSections() Sections {
 	return Sections{CPU: true, Memory: true, Disk: true, Network: true, Processes: true}
 }
 
+// Union returns the sections enabled in either s or other.
+func (s Sections) Union(other Sections) Sections {
+	return Sections{
+		CPU:       s.CPU || other.CPU,
+		Memory:    s.Memory || other.Memory,
+		Disk:      s.Disk || other.Disk,
+		Network:   s.Network || other.Network,
+		Processes: s.Processes || other.Processes,
+	}
+}
+
+// Only returns a copy of the snapshot with every section not in sec removed.
+// Used when extra sections were collected just to evaluate alerts.
+func (snap Snapshot) Only(sec Sections) Snapshot {
+	if !sec.CPU {
+		snap.CPU = nil
+	}
+	if !sec.Memory {
+		snap.Memory = nil
+	}
+	if !sec.Disk {
+		snap.Disks = nil
+	}
+	if !sec.Network {
+		snap.Network = nil
+	}
+	if !sec.Processes {
+		snap.Processes, snap.ProcessCount = nil, 0
+	}
+	return snap
+}
+
+// Alert describes a threshold rule that was breached (see package alert).
+type Alert struct {
+	Rule    string  `json:"rule"`    // the rule as the user wrote it, e.g. "cpu>90"
+	Subject string  `json:"subject"` // what was measured, e.g. "cpu" or "disk /"
+	Value   float64 `json:"value"`   // the measured value
+	Message string  `json:"message"` // human-readable summary
+}
+
 // Options configures a Collector.
 type Options struct {
 	Interval time.Duration // time between the two readings on the first Collect
@@ -56,6 +96,7 @@ type Snapshot struct {
 	Timestamp       time.Time          `json:"timestamp"`
 	Hostname        string             `json:"hostname"`
 	IntervalSeconds float64            `json:"interval_seconds"`
+	Alerts          []Alert            `json:"alerts,omitempty"`
 	CPU             *CPU               `json:"cpu,omitempty"`
 	Memory          *procfs.MemInfo    `json:"memory,omitempty"`
 	Disks           []procfs.DiskUsage `json:"disks,omitempty"`

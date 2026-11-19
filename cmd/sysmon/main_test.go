@@ -80,3 +80,38 @@ func TestRunHelpAndVersion(t *testing.T) {
 		t.Errorf("--version: exit %d, output %q", code, out)
 	}
 }
+
+func TestRunAlerts(t *testing.T) {
+	base := []string{"--proc-root", fixtureRoot, "--interval", "1ms"}
+
+	// The fixture's memory is 25% used.
+	if code, out, _ := runCLI(append([]string{"mem", "--alert", "mem>20"}, base...)...); code != exitAlert {
+		t.Errorf("mem>20: exit %d, want %d", code, exitAlert)
+	} else if !strings.Contains(out, "ALERTS") || !strings.Contains(out, "memory is 25.0%") {
+		t.Errorf("text output should list the alert:\n%s", out)
+	}
+	if code, _, _ := runCLI(append([]string{"mem", "--alert", "mem>30", "--alert", "swap>50"}, base...)...); code != exitOK {
+		t.Errorf("mem>30: exit %d, want %d", code, exitOK)
+	}
+
+	// An alert on a section the command does not display: memory is
+	// collected for the check but must not appear in the output.
+	code, out, _ := runCLI(append([]string{"procs", "--json", "--alert", "mem >= 25"}, base...)...)
+	if code != exitAlert {
+		t.Fatalf("exit %d, want %d", code, exitAlert)
+	}
+	var snap map[string]any
+	if err := json.Unmarshal([]byte(out), &snap); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := snap["memory"]; ok {
+		t.Error("memory section should be hidden for the procs command")
+	}
+	if alerts, _ := snap["alerts"].([]any); len(alerts) != 1 {
+		t.Errorf("alerts = %v, want exactly one", snap["alerts"])
+	}
+
+	if code, _, errOut := runCLI("--alert", "gpu>1"); code != exitError || !strings.Contains(errOut, "invalid alert") {
+		t.Errorf("bad rule: exit %d, stderr %q", code, errOut)
+	}
+}

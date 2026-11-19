@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Shubham-Patel07/sysmon/internal/alert"
 	"github.com/Shubham-Patel07/sysmon/internal/metrics"
 	"github.com/Shubham-Patel07/sysmon/internal/procfs"
 	"github.com/Shubham-Patel07/sysmon/internal/render"
@@ -30,6 +31,7 @@ var version = "dev"
 const (
 	exitOK          = 0   // success
 	exitError       = 1   // bad usage or a failure while collecting
+	exitAlert       = 2   // at least one --alert threshold was breached
 	exitInterrupted = 130 // Ctrl+C before a one-shot report finished (128 + SIGINT)
 )
 
@@ -67,7 +69,13 @@ Flags:
   --interval DUR     sampling window and refresh period, e.g. 500ms, 2s (default 1s)
   --top N            number of processes to show, 0 = all (default 10)
   --sort cpu|mem     process sort order (default cpu)
+  --alert RULE       exit with status 2 if RULE is breached; repeatable.
+                     RULE: cpu|mem|swap|load1|load5|load15|disk[:MOUNT] OP NUMBER
+                     with OP one of > >= < <=, e.g. cpu>90, mem>=80, disk:/>95
   --version          print the version and exit
+
+Exit status:
+  0 ok, 1 error, 2 alert breached, 130 interrupted
 
 Examples:
   sysmon
@@ -75,7 +83,15 @@ Examples:
   sysmon --json | jq '.memory.used_percent'
   sysmon cpu --watch --interval 2s
   sysmon mem --json --count 60 > memory.ndjson
+  sysmon --alert 'cpu>90' --alert 'disk:/>95' || echo "server needs attention"
 `
+
+// stringList is a flag that can be given several times
+// (--alert a --alert b). It satisfies the flag.Value interface.
+type stringList []string
+
+func (s *stringList) String() string     { return strings.Join(*s, ",") }
+func (s *stringList) Set(v string) error { *s = append(*s, v); return nil }
 
 // config is the parsed command line.
 type config struct {
@@ -86,6 +102,7 @@ type config struct {
 	interval time.Duration
 	top      int
 	sortBy   string
+	alerts   []alert.Rule
 	procRoot string
 	version  bool
 }
@@ -116,12 +133,25 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 
+	// Alerts may need sections the chosen command does not display
+	// (e.g. `sysmon procs --alert mem>90`): collect the union, show only
+	// what was asked for.
+	display := commands[cfg.command]
 	collector := metrics.NewCollector(fs, metrics.Options{
 		Interval: cfg.interval,
-		Sections: commands[cfg.command],
+		Sections: display.Union(alert.Sections(cfg.alerts)),
 		TopN:     cfg.top,
 		SortBy:   cfg.sortBy,
 	})
+
+	breached := false
+	checkAlerts := func(snap *metrics.Snapshot) {
+		snap.Alerts = alert.Check(cfg.alerts, *snap)
+		if len(snap.Alerts) > 0 {
+			breached = true
+		}
+		*snap = snap.Only(display)
+	}
 
 	var renderer render.Renderer = render.Text{}
 	if cfg.jsonOut {
@@ -140,11 +170,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		opts.count = cfg.count
 		opts.clear = !cfg.jsonOut
 	}
-	if err := watch(ctx, collector, renderer, stdout, opts, nil); err != nil {
+	if err := watch(ctx, collector, renderer, stdout, opts, checkAlerts); err != nil {
 		fmt.Fprintln(stderr, "sysmon:", err)
 		return exitError
 	}
-	if ctx.Err() != nil && !cfg.watch {
+	switch {
+	case breached:
+		// Any alert during the run, even in watch mode, is reported via
+		// the exit status so scripts and cron jobs can react.
+		return exitAlert
+	case ctx.Err() != nil && !cfg.watch:
 		return exitInterrupted
 	}
 	return exitOK
@@ -166,6 +201,8 @@ func parseArgs(args []string, stderr io.Writer) (config, error) {
 	flags.DurationVar(&cfg.interval, "interval", time.Second, "sampling window")
 	flags.IntVar(&cfg.top, "top", 10, "processes to show (0 = all)")
 	flags.StringVar(&cfg.sortBy, "sort", "cpu", "process sort order: cpu or mem")
+	var alertSpecs stringList
+	flags.Var(&alertSpecs, "alert", "threshold rule, repeatable")
 	flags.StringVar(&cfg.procRoot, "proc-root", procfs.DefaultRoot, "procfs location (for testing)")
 	flags.BoolVar(&cfg.version, "version", false, "print version")
 
@@ -202,5 +239,10 @@ func parseArgs(args []string, stderr io.Writer) (config, error) {
 	if cfg.sortBy != "cpu" && cfg.sortBy != "mem" {
 		return cfg, fmt.Errorf("--sort must be cpu or mem, not %q", cfg.sortBy)
 	}
+	rules, err := alert.ParseAll(alertSpecs)
+	if err != nil {
+		return cfg, err
+	}
+	cfg.alerts = rules
 	return cfg, nil
 }
