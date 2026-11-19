@@ -11,7 +11,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/Shubham-Patel07/sysmon/internal/metrics"
@@ -26,8 +28,9 @@ var version = "dev"
 
 // Exit codes, so shell scripts can react to the outcome.
 const (
-	exitOK    = 0 // success
-	exitError = 1 // bad usage or a failure while collecting
+	exitOK          = 0   // success
+	exitError       = 1   // bad usage or a failure while collecting
+	exitInterrupted = 130 // Ctrl+C before a one-shot report finished (128 + SIGINT)
 )
 
 // commands maps each subcommand (and its aliases) to the sections it shows.
@@ -58,8 +61,10 @@ Commands:
   procs    top processes by CPU or memory
 
 Flags:
-  --json             print JSON instead of tables
-  --interval DUR     sampling window for CPU%% and rates (default 1s)
+  --json             print JSON instead of tables (one object per line with --watch)
+  --watch, -w        refresh continuously until Ctrl+C
+  --count N          stop after N refreshes (implies --watch)
+  --interval DUR     sampling window and refresh period, e.g. 500ms, 2s (default 1s)
   --top N            number of processes to show, 0 = all (default 10)
   --sort cpu|mem     process sort order (default cpu)
   --version          print the version and exit
@@ -68,12 +73,16 @@ Examples:
   sysmon
   sysmon procs --sort mem --top 5
   sysmon --json | jq '.memory.used_percent'
+  sysmon cpu --watch --interval 2s
+  sysmon mem --json --count 60 > memory.ndjson
 `
 
 // config is the parsed command line.
 type config struct {
 	command  string
 	jsonOut  bool
+	watch    bool
+	count    int
 	interval time.Duration
 	top      int
 	sortBy   string
@@ -116,17 +125,27 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	var renderer render.Renderer = render.Text{}
 	if cfg.jsonOut {
-		renderer = render.JSON{}
+		// In watch mode, print one compact JSON object per line (NDJSON).
+		renderer = render.JSON{Compact: cfg.watch}
 	}
 
-	snap, err := collector.Collect(context.Background())
-	if err != nil {
+	// ctx is cancelled when the user presses Ctrl+C (SIGINT) or the process
+	// is asked to stop (SIGTERM, e.g. by `docker stop` or systemd).
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// A one-shot report is simply a watch loop that runs once.
+	opts := watchOptions{interval: cfg.interval, count: 1}
+	if cfg.watch {
+		opts.count = cfg.count
+		opts.clear = !cfg.jsonOut
+	}
+	if err := watch(ctx, collector, renderer, stdout, opts, nil); err != nil {
 		fmt.Fprintln(stderr, "sysmon:", err)
 		return exitError
 	}
-	if err := renderer.Render(stdout, snap); err != nil {
-		fmt.Fprintln(stderr, "sysmon:", err)
-		return exitError
+	if ctx.Err() != nil && !cfg.watch {
+		return exitInterrupted
 	}
 	return exitOK
 }
@@ -141,6 +160,9 @@ func parseArgs(args []string, stderr io.Writer) (config, error) {
 	flags.Usage = func() { fmt.Fprintf(stderr, usage) }
 
 	flags.BoolVar(&cfg.jsonOut, "json", false, "print JSON")
+	flags.BoolVar(&cfg.watch, "watch", false, "refresh continuously")
+	flags.BoolVar(&cfg.watch, "w", false, "shorthand for --watch") // two names, one variable
+	flags.IntVar(&cfg.count, "count", 0, "stop after N refreshes")
 	flags.DurationVar(&cfg.interval, "interval", time.Second, "sampling window")
 	flags.IntVar(&cfg.top, "top", 10, "processes to show (0 = all)")
 	flags.StringVar(&cfg.sortBy, "sort", "cpu", "process sort order: cpu or mem")
@@ -167,6 +189,12 @@ func parseArgs(args []string, stderr io.Writer) (config, error) {
 	}
 	if cfg.interval <= 0 {
 		return cfg, errors.New("--interval must be positive")
+	}
+	if cfg.count < 0 {
+		return cfg, errors.New("--count must be 0 or more")
+	}
+	if cfg.count > 0 {
+		cfg.watch = true
 	}
 	if cfg.top < 0 {
 		return cfg, errors.New("--top must be 0 or more")
