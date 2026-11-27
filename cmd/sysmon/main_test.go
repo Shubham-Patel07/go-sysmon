@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 const fixtureRoot = "../../internal/procfs/testdata/proc"
@@ -124,7 +125,31 @@ func TestBannerOnlyOnTerminal(t *testing.T) {
 	if buf.Len() != 0 {
 		t.Errorf("banner written to a non-terminal: %q", buf.String())
 	}
-	if len(bannerLines) != 5 {
-		t.Errorf("banner should have 5 lines, has %d", len(bannerLines))
+	if len(bannerLines) != 6 {
+		t.Errorf("banner should have 6 lines, has %d", len(bannerLines))
+	}
+	// Every row must be equally wide, or the letters would look skewed.
+	width := utf8.RuneCountInString(bannerLines[0])
+	for i, line := range bannerLines {
+		if n := utf8.RuneCountInString(line); n != width {
+			t.Errorf("banner row %d is %d columns wide, want %d", i, n, width)
+		}
+	}
+}
+
+func TestBannerColors(t *testing.T) {
+	var plain, colored bytes.Buffer
+	writeBanner(&plain, false)
+	writeBanner(&colored, true)
+	if strings.Contains(plain.String(), "\033[") {
+		t.Error("NO_COLOR banner contains escape codes")
+	}
+	for _, n := range gradient {
+		if !strings.Contains(colored.String(), color256(n)) {
+			t.Errorf("colored banner is missing gradient color %d", n)
+		}
+	}
+	if !strings.Contains(plain.String(), "sysmon "+version) {
+		t.Error("banner does not show the version")
 	}
 }

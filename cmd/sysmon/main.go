@@ -123,8 +123,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	if cfg.version {
-		printBanner(stdout)
-		fmt.Fprintln(stdout, "sysmon", version)
+		// The banner already shows the version; the plain line is for
+		// scripts, which never get the banner.
+		if !printBanner(stdout) {
+			fmt.Fprintln(stdout, "sysmon", version)
+		}
 		return exitOK
 	}
 
