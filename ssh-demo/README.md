@@ -13,8 +13,8 @@ docker run -d --name sysmon-server --hostname sysmon-server --pid=host \
 ssh -p 2222 demo@localhost      # password: whatever you chose above
 ```
 
-Or use the published image instead of building it yourself (see the main README for the
-image names).
+Or skip the build and use the published image: replace `sysmon-ssh` in the `docker run` line
+with `patelshubham/sysmon-ssh` (or `ghcr.io/shubham-patel07/go-sysmon-ssh`).
 
 Then try `sysmon`, `sysmon procs --top 5`, `sysmon -w` (Ctrl+C to stop) and `exit` to log out.
 

@@ -49,11 +49,27 @@ tar xzf sysmon_*_linux_amd64.tar.gz && sudo mv sysmon /usr/local/bin/
 go install github.com/Shubham-Patel07/go-sysmon/cmd/sysmon@latest
 ```
 
-**On macOS or Windows (via Docker):**
+**With Docker** (any OS; images for amd64 and arm64):
 
 ```bash
-make docker-run ARGS="--top 5"
+docker run --rm -it --pid=host patelshubham/sysmon
+docker run --rm -it --pid=host patelshubham/sysmon procs --top 5
+# the same image is also on GitHub: ghcr.io/shubham-patel07/go-sysmon
 ```
+
+`--pid=host` lets sysmon see every process instead of only its own. On macOS and Windows,
+Docker runs a small Linux VM, so you see that VM's stats. To build the image yourself:
+`make docker-run ARGS="--top 5"`.
+
+**Try it over SSH:** log in to a tiny demo server and get greeted by the sysmon banner:
+
+```bash
+docker run -d --name sysmon-server --hostname sysmon-server --pid=host \
+  -e SSH_PASSWORD=choose-one -p 127.0.0.1:2222:22 patelshubham/sysmon-ssh
+ssh -p 2222 demo@localhost
+```
+
+See [`ssh-demo/README.md`](ssh-demo/README.md) for details.
 
 ## Usage
 

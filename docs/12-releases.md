@@ -78,6 +78,53 @@ when the binary is built. That's how one source file prints `dev` during develop
 automatically for each run, so you don't need to add any secrets. `fetch-depth: 0` clones the full
 history so GoReleaser can compare against the previous tag.
 
+## Docker images
+
+The same tag push also publishes two Docker images, built by the `docker` job in
+`release.yml`:
+
+| Image | Docker Hub | GitHub (ghcr.io) |
+|---|---|---|
+| The CLI | `patelshubham/sysmon` | `ghcr.io/shubham-patel07/go-sysmon` |
+| SSH demo | `patelshubham/sysmon-ssh` | `ghcr.io/shubham-patel07/go-sysmon-ssh` |
+
+Each gets the tags `1.2.3`, `1.2` and `latest`, made from the git tag by
+`docker/metadata-action`.
+
+**Multi-arch images.** One image name can hold builds for several CPU types. Docker pulls the
+one matching the machine: amd64 on most servers, arm64 on Apple Silicon or a Raspberry Pi.
+`platforms: linux/amd64,linux/arm64` builds both.
+
+**Cross-compiling instead of emulating.** In the Dockerfiles, the build stage starts with
+`FROM --platform=$BUILDPLATFORM golang...`. The compiler runs natively on the build machine,
+and `GOOS=$TARGETOS GOARCH=$TARGETARCH` tells Go which platform to build for. Go can build for
+any OS/CPU from any other, so no emulation is needed. QEMU (a CPU emulator) is only used for the
+`apk add` step of the SSH image, which runs inside the arm64 image.
+
+**Secrets.** Docker Hub needs a login. In the GitHub repo, go to Settings → Secrets and
+variables → Actions and add:
+- a **variable** `DOCKERHUB_USERNAME` (not secret, it's in the image name);
+- a **secret** `DOCKERHUB_TOKEN`, an access token from Docker Hub (Account settings →
+  Personal access tokens, Read & Write). Never use your password here: a token can be
+  revoked on its own.
+
+ghcr.io uses the automatic `GITHUB_TOKEN`; `permissions: packages: write` lets it push.
+New ghcr.io packages from a private repo start out **private**: make them public once under
+the package's settings on GitHub.
+
+**Why the SSH image creates its keys at start-up.** If `ssh-keygen -A` ran in the
+Dockerfile, the host's *private* key would be inside the published image, the same for
+everyone who pulls it. Anyone could then impersonate anyone else's server. `entrypoint.sh`
+runs it when the container starts, so each container gets its own key. The password comes
+from `SSH_PASSWORD` for the same reason.
+
+Try a multi-arch build locally without pushing:
+
+```bash
+docker buildx build --platform linux/amd64 -t sysmon:amd64 --load .
+docker run --rm --platform linux/amd64 sysmon:amd64 --version   # runs under emulation on a Mac
+```
+
 ## Run it locally (dry run)
 
 You don't need to install GoReleaser. Use its Docker image:
